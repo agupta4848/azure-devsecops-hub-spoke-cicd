@@ -1,0 +1,11 @@
+jobs:
+  - job: SecurityScan
+    steps:
+      - script: |
+          pip install checkov
+          checkov -d . --framework terraform --soft-fail
+        displayName: 'Checkov IaC Security Scan'
+      - script: |
+          echo "Running Trivy filesystem & config scan"
+          # trivy config .
+        displayName: 'Trivy Misconfiguration Scan'

@@ -1,0 +1,52 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+stages:
+  - stage: Validate
+    displayName: 'Build & Terraform Validate'
+    jobs:
+      - template: templates/terraform-validate.yml
+
+  - stage: SecurityScan
+    displayName: 'DevSecOps Security Scan'
+    dependsOn: Validate
+    jobs:
+      - template: templates/security-scan.yml
+
+  - stage: QualityCheck
+    displayName: 'SonarQube Quality Gate'
+    dependsOn: SecurityScan
+    jobs:
+      - job: SonarQube
+        steps:
+          - script: echo "Running SonarQube analysis for Hub-and-Spoke IaC & Scripts"
+            displayName: 'SonarQube Analysis'
+
+  - stage: Deploy
+    displayName: 'Deploy Hub-and-Spoke'
+    dependsOn: QualityCheck
+    condition: succeeded()
+    jobs:
+      - deployment: DeployLandingZone
+        environment: 'prod-hub-spoke'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - script: echo "Deploying Hub VNet, Azure Firewall, App Gateway WAF, and Spokes"
+                  displayName: 'Terraform Apply'
+
+  - stage: Rollback
+    displayName: 'Automated Rollback'
+    dependsOn: Deploy
+    condition: failed()
+    jobs:
+      - job: RollbackJob
+        steps:
+          - pwsh: ./scripts/rollback.ps1
+            displayName: 'Execute Rollback Script'

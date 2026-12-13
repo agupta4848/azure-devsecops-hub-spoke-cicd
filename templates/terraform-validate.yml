@@ -1,0 +1,8 @@
+jobs:
+  - job: TerraformValidate
+    steps:
+      - script: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
+        displayName: 'Terraform Format & Validate'
